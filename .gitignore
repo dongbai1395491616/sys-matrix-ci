@@ -3,6 +3,7 @@
 /dist/
 *.ko
 *.mod
+!go.mod
 *.mod.c
 *.o
 *.symvers
