@@ -1,0 +1,98 @@
+name: "kmod-matrix-ci"
+description: "Cross-distro EOL (CentOS 7 / Debian) + modern x86_64 + ARM64 (Raspberry Pi / NVIDIA Jetson Orin & Thor) Linux kernel module CI builder & ELF/vermagic verifier."
+author: "dong bai"
+branding:
+  icon: "cpu"
+  color: "blue"
+
+inputs:
+  target:
+    description: "Target profile: centos7-x86_64, rocky9-x86_64, ubuntu2404-x86_64, debian11-x86_64, rpi-arm64, jetson-thor-arm64, jetson-orin-arm64."
+    required: true
+  module-path:
+    description: "Path to kernel module directory containing Makefile/Kbuild."
+    required: false
+    default: "."
+  output-dir:
+    description: "Directory where verified .ko artifacts and tarballs are placed."
+    required: false
+    default: "dist"
+  artifact-prefix:
+    description: "Prefix for output .tar.gz archive name."
+    required: false
+    default: "kmod"
+  extra-make-args:
+    description: "Additional arguments passed to make."
+    required: false
+    default: ""
+  extra-files:
+    description: "Space-separated extra repo files to include in the archive (e.g. '88x2cu.conf LICENSE')."
+    required: false
+    default: ""
+  kernel-src-url:
+    description: "Optional custom kernel source git URL or tarball URL (e.g. NVIDIA Jetson Thor/Orin L4T BSP sources)."
+    required: false
+    default: ""
+  kernel-git-branch:
+    description: "Optional git branch for custom or ARM64 kernel clone."
+    required: false
+    default: ""
+  kernel-defconfig:
+    description: "Optional kernel defconfig override (e.g. bcm2711_defconfig, bcm2712_defconfig, tegra_defconfig)."
+    required: false
+    default: ""
+  expect-vermagic-prefix:
+    description: "Override expected vermagic prefix check."
+    required: false
+    default: ""
+  require-gpl:
+    description: "Fail verification if .modinfo license is not GPL-compatible ('true' or 'false')."
+    required: false
+    default: "true"
+
+outputs:
+  kver:
+    description: "Resolved target kernel release version."
+    value: ${{ steps.build.outputs.kver }}
+  output-target-dir:
+    description: "Directory containing compiled .ko, modinfo.txt, verify.json, and SHA256SUMS.txt."
+    value: ${{ steps.build.outputs.output-target-dir }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Go for kmod-verify
+      uses: actions/setup-go@v5
+      with:
+        go-version: "1.24"
+        cache: false
+
+    - name: Build kmod-verify ELF/modinfo verifier
+      shell: bash
+      run: |
+        set -euo pipefail
+        (cd "${{ github.action_path }}" && CGO_ENABLED=0 go build -ldflags "-s -w" -o "${RUNNER_TEMP}/kmod-verify" ./cmd/kmod-verify)
+
+    - name: Build & verify kernel module in host-isolated container
+      id: build
+      shell: bash
+      env:
+        KMOD_VERIFY_BIN: ${{ runner.temp }}/kmod-verify
+        MODULE_PATH: ${{ inputs.module-path }}
+        OUTPUT_DIR: ${{ inputs.output-dir }}
+        ARTIFACT_PREFIX: ${{ inputs.artifact-prefix }}
+        EXTRA_MAKE_ARGS: ${{ inputs.extra-make-args }}
+        EXTRA_FILES: ${{ inputs.extra-files }}
+        KERNEL_SRC_URL: ${{ inputs.kernel-src-url }}
+        KERNEL_GIT_BRANCH: ${{ inputs.kernel-git-branch }}
+        KERNEL_DEFCONFIG: ${{ inputs.kernel-defconfig }}
+        EXPECT_VERMAGIC_PREFIX: ${{ inputs.expect-vermagic-prefix }}
+        REQUIRE_GPL: ${{ inputs.require-gpl }}
+      run: |
+        set -euo pipefail
+        bash "${{ github.action_path }}/scripts/run-matrix-target.sh" "${{ inputs.target }}"
+        TARGET_DIR="${OUTPUT_DIR}/${{ inputs.target }}"
+        KVER="$(cat "${TARGET_DIR}/KVER.txt")"
+        echo "kver=${KVER}" >> "${GITHUB_OUTPUT}"
+        echo "output-target-dir=${TARGET_DIR}" >> "${GITHUB_OUTPUT}"
+        "${KMOD_VERIFY_BIN}" summary --in "${TARGET_DIR}" >> "${GITHUB_STEP_SUMMARY}"

@@ -1,0 +1,97 @@
+name: Reusable Linux Kernel Module Matrix CI
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: "JSON array of target profiles to build."
+        required: false
+        type: string
+        default: '["centos7-x86_64","rocky9-x86_64","ubuntu2404-x86_64","rpi-arm64","jetson-thor-arm64"]'
+      module-path:
+        description: "Relative path to the kernel module directory."
+        required: false
+        type: string
+        default: "."
+      artifact-prefix:
+        description: "Archive filename prefix."
+        required: false
+        type: string
+        default: "kmod"
+      extra-files:
+        description: "Extra repository files to package alongside .ko."
+        required: false
+        type: string
+        default: "LICENSE README.md"
+      enable-slop-guard:
+        description: "Run agent-slop-guard@v1.0.0 code quality gate before building."
+        required: false
+        type: boolean
+        default: true
+      publish-release:
+        description: "Automatically publish GitHub Release on v* tags."
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  slop-guard:
+    if: inputs.enable-slop-guard
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dongbai1395491616/agent-slop-guard@v1.0.0
+        with:
+          lang: "en"
+          fail-on: "high"
+
+  matrix-build:
+    name: Build (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dongbai1395491616/kmod-matrix-ci@v0.1.0
+        with:
+          target: ${{ matrix.target }}
+          module-path: ${{ inputs.module-path }}
+          artifact-prefix: ${{ inputs.artifact-prefix }}
+          extra-files: ${{ inputs.extra-files }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kmod-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/${{ matrix.target }}/**
+          if-no-files-found: error
+
+  release:
+    name: Aggregate Matrix & Publish Release
+    needs: [matrix-build]
+    if: inputs.publish-release && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kmod-*
+          path: dist
+          merge-multiple: true
+
+      - name: Compute unified SHA256SUMS & publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS.txt)
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/*.tar.gz \
+            dist/SHA256SUMS.txt \
+            --title "${GITHUB_REF_NAME} — Multi-Distro & ARM64 Kernel Module Build" \
+            --generate-notes

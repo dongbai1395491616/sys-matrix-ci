@@ -1,0 +1,142 @@
+name: CI, Real 5-Target Kernel Matrix & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  go-verify-and-slop-guard:
+    name: Go Tests + agent-slop-guard (100/100 S+)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Check gofmt, go vet & race tests
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Agent Slop Guard Quality Gate (100/100 S+)
+        uses: dongbai1395491616/agent-slop-guard@v1.0.0
+        with:
+          lang: "en"
+          roast: "true"
+          fail-on: "low"
+          max-slop-score: "0"
+
+  kmod-matrix:
+    name: Real .ko Build (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - centos7-x86_64
+          - rocky9-x86_64
+          - ubuntu2404-x86_64
+          - rpi-arm64
+          - jetson-thor-arm64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile & ELF-verify examples/hello-kmod for ${{ matrix.target }}
+        uses: ./
+        with:
+          target: ${{ matrix.target }}
+          module-path: examples/hello-kmod
+          artifact-prefix: hello-kmod
+          extra-files: LICENSE README.md
+          require-gpl: "true"
+
+      - name: Upload verified module artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kmod-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/${{ matrix.target }}/**
+          if-no-files-found: error
+
+  summary-and-release:
+    name: Aggregate Matrix Summary & Release
+    needs: [go-verify-and-slop-guard, kmod-matrix]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Download all verified matrix artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: kmod-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate unified Matrix Summary & SHA256SUMS
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -ldflags "-s -w" -o /tmp/kmod-verify ./cmd/kmod-verify
+          /tmp/kmod-verify summary --in dist --markdown-out dist/MATRIX_SUMMARY.md --sha256-out dist/SHA256SUMS.txt
+          cat dist/MATRIX_SUMMARY.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Cross-compile kmod-verify binaries & publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          LDFLAGS="-s -w -X github.com/dongbai1395491616/kmod-matrix-ci/internal/version.Version=${VERSION}"
+          mkdir -p release-assets
+          cp dist/*.tar.gz release-assets/
+
+          for target in linux/amd64 linux/arm64 darwin/arm64 windows/amd64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            EXT=""
+            [ "${GOOS}" = "windows" ] && EXT=".exe"
+            STAGE="release-assets/stage_${GOOS}_${GOARCH}"
+            mkdir -p "${STAGE}"
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
+              go build -ldflags "${LDFLAGS}" -o "${STAGE}/kmod-verify${EXT}" ./cmd/kmod-verify
+            cp README.md LICENSE "${STAGE}/"
+            ARCH_NAME="kmod-verify_${TAG}_${GOOS}_${GOARCH}"
+            if [ "${GOOS}" = "windows" ]; then
+              (cd "${STAGE}" && zip -q "../${ARCH_NAME}.zip" "kmod-verify${EXT}" README.md LICENSE)
+            else
+              tar -C "${STAGE}" -czf "release-assets/${ARCH_NAME}.tar.gz" "kmod-verify${EXT}" README.md LICENSE
+            fi
+            rm -rf "${STAGE}"
+          done
+
+          (cd release-assets && sha256sum *.tar.gz *.zip > SHA256SUMS.txt)
+          gh release create "${TAG}" \
+            release-assets/*.tar.gz \
+            release-assets/*.zip \
+            release-assets/SHA256SUMS.txt \
+            --title "${TAG} — Cross-Distro EOL + ARM64 (RPi & Jetson Thor) Kernel Module CI" \
+            --notes-file dist/MATRIX_SUMMARY.md

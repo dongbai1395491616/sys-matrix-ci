@@ -1,0 +1,14 @@
+/kmod-verify
+/bin/
+/dist/
+*.ko
+*.mod
+*.mod.c
+*.o
+*.symvers
+*.order
+.*.cmd
+.tmp_versions/
+*.exe
+coverage.txt
+.DS_Store
