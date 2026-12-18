@@ -27,7 +27,7 @@
   <img src="docs/assets/architecture.svg" alt="sys-matrix-ci Architecture" width="100%"/>
 </p>
 
-## Why Host-Isolated Containers?
+## Host-Isolated Container Architecture
 
 <p align="center">
   <img src="docs/assets/glibc-isolation.svg" alt="Node 24 vs glibc 2.17 isolation" width="100%"/>

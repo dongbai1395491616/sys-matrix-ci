@@ -30,7 +30,7 @@
 
 ---
 
-## 为什么做宿主机隔离（Node 24 × glibc 2.17 避坑）
+## 宿主机隔离架构（Node 24 × glibc 2.17）
 
 GitHub Actions 已强制将 Runner 内置动作运行于 Node 24（要求 `glibc >= 2.28`）。直接在 workflow 中写 `container: centos:7` 会导致 `actions/checkout` 等步骤当场报 `GLIBC_2.28 not found`，且官方 `mirrorlist.centos.org` 早已下线。
 
