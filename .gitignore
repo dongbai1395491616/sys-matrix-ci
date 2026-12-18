@@ -1,4 +1,4 @@
-/kmod-verify
+/sys-verify
 /bin/
 /dist/
 *.ko
@@ -13,3 +13,6 @@
 *.exe
 coverage.txt
 .DS_Store
+
+*.elf
+*.bin

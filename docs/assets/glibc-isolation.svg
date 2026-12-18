@@ -1,47 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 350" width="1120" height="350" role="img" aria-label="Why Host-Isolated Docker Beats GitHub Container Action on EOL glibc 2.17">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 390" width="1120" height="390" role="img" aria-label="Node 24 vs glibc 2.17 isolation comparison">
   <defs>
-    <filter id="shG" x="-4%" y="-4%" width="108%" height="112%">
-      <feDropShadow dx="0" dy="3" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.05"/>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF9F6"/>
+      <stop offset="100%" stop-color="#F2EFE9"/>
+    </linearGradient>
+    <filter id="sh2" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#1E293B" flood-opacity="0.06"/>
     </filter>
-    <style>
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
-      .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    </style>
   </defs>
 
-  <rect x="0" y="0" width="1120" height="350" rx="18" fill="#F6F7F9"/>
-  <rect x="0.5" y="0.5" width="1119" height="349" rx="18" fill="none" stroke="#E4E7EE"/>
+  <rect x="0" y="0" width="1120" height="390" rx="18" fill="url(#bg2)"/>
+  <rect x="1" y="1" width="1118" height="388" rx="17" fill="none" stroke="#E5E1D8" stroke-width="1.5"/>
 
-  <text x="36" y="40" class="sans" font-size="19" font-weight="700" fill="#0F172A">核心实战痛点：如何彻底绕过 Node 24 与 CentOS 7 glibc 2.17 冲突？</text>
-  <text x="36" y="61" class="sans" font-size="12.5" fill="#64748B">GitHub Actions forces Node 24 (requires glibc &gt;= 2.28), crashing native `container: centos:7` jobs immediately</text>
+  <text x="36" y="44" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="21" font-weight="700" fill="#1E293B">Why Naive EOL Linux CI Fails — and How sys-matrix-ci Isolates It</text>
+  <text x="36" y="66" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="13" fill="#64748B">GitHub Actions enforces Node 24 (glibc &gt;= 2.28), crashing legacy centos:7 (glibc 2.17) container jobs before compiling a single line</text>
 
-  <!-- Left: Broken Approach -->
-  <g filter="url(#shG)"><rect x="32" y="82" width="512" height="240" rx="14" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.4"/></g>
-  <rect x="48" y="98" width="134" height="22" rx="11" fill="#FEF2F2"/>
-  <text x="115" y="113" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#DC2626">NAIVE WORKFLOW ✗</text>
-  <text x="194" y="113" class="mono" font-size="12" font-weight="600" fill="#0F172A">jobs.build.container: centos:7</text>
+  <!-- Left Broken -->
+  <g filter="url(#sh2)">
+    <rect x="36" y="94" width="504" height="260" rx="14" fill="#FFFFFF" stroke="#FECACA" stroke-width="1.5"/>
+    <rect x="36" y="94" width="504" height="38" rx="14" fill="#FEF2F2"/>
+    <rect x="36" y="118" width="504" height="14" fill="#FEF2F2"/>
+    <text x="54" y="119" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#B91C1C">Broken: GitHub Actions container: centos:7</text>
 
-  <rect x="48" y="134" width="480" height="82" rx="9" fill="#FEF2F2" stroke="#FECACA"/>
-  <text x="62" y="158" class="mono" font-size="11.5" font-weight="700" fill="#DC2626">Fatal: GitHub Runner mounts Node 24 inside CentOS 7</text>
-  <text x="62" y="178" class="mono" font-size="11" fill="#7F1D1D">node: /lib64/libc.so.6: version `GLIBC_2.28' not found</text>
-  <text x="62" y="198" class="mono" font-size="11" fill="#7F1D1D">yum: Could not resolve host: mirrorlist.centos.org (EOL)</text>
+    <rect x="56" y="150" width="464" height="58" rx="10" fill="#FFF7ED" stroke="#FDBA74"/>
+    <text x="72" y="173" font-family="JetBrains Mono,monospace" font-size="12" font-weight="700" fill="#9A3412">actions/checkout@v4 -&gt; Runner injects Node 24</text>
+    <text x="72" y="193" font-family="JetBrains Mono,monospace" font-size="11" fill="#C2410C">Requires GLIBC_2.28 · centos:7 only ships glibc 2.17</text>
 
-  <text x="48" y="242" class="sans" font-size="12" fill="#475569">• actions/checkout 等所有 JS Action 在老容器里直接启动失败</text>
-  <text x="48" y="264" class="sans" font-size="12" fill="#475569">• EOL 镜像默认源已下线，无法安装 kernel-devel 与 gcc</text>
-  <text x="48" y="286" class="sans" font-size="12" fill="#475569">• 容器内 root 产出文件导致宿主机后续步骤 Permission Denied</text>
+    <rect x="56" y="222" width="464" height="112" rx="10" fill="#FEF2F2" stroke="#FCA5A5"/>
+    <text x="72" y="246" font-family="JetBrains Mono,monospace" font-size="11.5" font-weight="700" fill="#991B1B">node: /lib64/libc.so.6: version `GLIBC_2.28' not found</text>
+    <text x="72" y="268" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#B91C1C">Could not retrieve mirrorlist mirrorlist.centos.org</text>
+    <text x="72" y="290" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#B91C1C">Error: Process completed with exit code 1.</text>
+    <text x="72" y="316" font-family="Inter,sans-serif" font-size="12" font-weight="600" fill="#991B1B">Result: Instant CI crash + dead mirrorlist + unverified binary</text>
+  </g>
 
-  <!-- Right: kmod-matrix-ci Approach -->
-  <g filter="url(#shG)"><rect x="576" y="82" width="512" height="240" rx="14" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/></g>
-  <rect x="592" y="98" width="144" height="22" rx="11" fill="#ECFDF5"/>
-  <text x="664" y="113" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#059669">KMOD-MATRIX-CI ✓</text>
-  <text x="748" y="113" class="mono" font-size="12" font-weight="600" fill="#0F172A">Host Runner + docker run</text>
+  <!-- Right Fixed -->
+  <g filter="url(#sh2)">
+    <rect x="580" y="94" width="504" height="260" rx="14" fill="#FFFFFF" stroke="#BBF7D0" stroke-width="1.5"/>
+    <rect x="580" y="94" width="504" height="38" rx="14" fill="#ECFDF5"/>
+    <rect x="580" y="118" width="504" height="14" fill="#ECFDF5"/>
+    <text x="598" y="119" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#065F46">Fixed: sys-matrix-ci Host-Isolated Architecture</text>
 
-  <rect x="592" y="134" width="480" height="82" rx="9" fill="#ECFDF5" stroke="#A7F3D0"/>
-  <text x="606" y="158" class="mono" font-size="11.5" font-weight="700" fill="#047857">1. ubuntu-24.04 Host runs Node 24 + Go kmod-verify cleanly</text>
-  <text x="606" y="178" class="mono" font-size="11" fill="#065F46">2. docker run -e HOST_UID -e HOST_GID centos:centos7.9.2009</text>
-  <text x="606" y="198" class="mono" font-size="11" fill="#065F46">3. fix-eol-repos.sh → vault.centos.org / archive.debian.org</text>
+    <rect x="600" y="150" width="464" height="50" rx="10" fill="#F0FDF4" stroke="#86EFAC"/>
+    <text x="616" y="171" font-family="JetBrains Mono,monospace" font-size="12" font-weight="700" fill="#166534">Host: ubuntu-24.04 (Node 24 + Go sys-verify)</text>
+    <text x="616" y="189" font-family="Inter,sans-serif" font-size="11" fill="#15803D">Runs checkout, upload-artifact, ELF policy gate cleanly on host</text>
 
-  <text x="592" y="242" class="sans" font-size="12" fill="#065F46">• Node 24 与老容器 glibc 2.17 彻底解耦，永不因 Runner 升级炸库</text>
-  <text x="592" y="264" class="sans" font-size="12" fill="#065F46">• 自动修复 CentOS 7 / 老 Debian 归档源并精准定位内核头文件</text>
-  <text x="592" y="286" class="sans" font-size="12" fill="#065F46">• 宿主机零依赖 Go debug/elf 校验架构、vermagic 与 SHA-256</text>
+    <rect x="600" y="212" width="464" height="62" rx="10" fill="#EFF6FF" stroke="#93C5FD"/>
+    <text x="616" y="233" font-family="JetBrains Mono,monospace" font-size="12" font-weight="700" fill="#1D4ED8">docker run --rm -v $WORKSPACE:/src centos:7.9</text>
+    <text x="616" y="251" font-family="Inter,sans-serif" font-size="11" fill="#1E40AF">1. Auto-heal vault.centos.org  2. Compile .ko (gcc 4.8.5 / 3.10)</text>
+    <text x="616" y="266" font-family="Inter,sans-serif" font-size="11" fill="#1E40AF">3. Restore HOST_UID:HOST_GID ownership back to host</text>
+
+    <rect x="600" y="286" width="464" height="48" rx="10" fill="#ECFDF5" stroke="#34D399"/>
+    <text x="616" y="308" font-family="JetBrains Mono,monospace" font-size="11.5" font-weight="700" fill="#065F46">PASS: Verified 3.10.0-1160.119.1.el7.x86_64 .ko in 47s</text>
+    <text x="616" y="324" font-family="Inter,sans-serif" font-size="11" fill="#047857">Same host-isolated pattern scales cleanly to ARM64 &amp; QEMU OS</text>
+  </g>
 </svg>

@@ -1,11 +1,11 @@
-BINARY := kmod-verify
-VERSION ?= 0.1.0
-LDFLAGS := -s -w -X github.com/dongbai1395491616/kmod-matrix-ci/internal/version.Version=$(VERSION)
+BINARY := sys-verify
+VERSION ?= 0.2.0
+LDFLAGS := -s -w -X github.com/dongbai1395491616/sys-matrix-ci/internal/version.Version=$(VERSION)
 
-.PHONY: build test vet fmt dogfood install clean
+.PHONY: build test vet fmt lint clean
 
 build:
-	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/$(BINARY) ./cmd/kmod-verify
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/$(BINARY) ./cmd/sys-verify
 
 test:
 	go test -race -v ./...
@@ -14,14 +14,13 @@ vet:
 	go vet ./...
 
 fmt:
-	gofmt -w .
+	gofmt -w cmd internal
 
-dogfood:
-	asg scan . --roast --lang en --fail-on low --max-slop-score 0
-
-install: build
-	mkdir -p $(HOME)/.local/bin
-	cp bin/$(BINARY) $(HOME)/.local/bin/$(BINARY)
+lint:
+	test -z "$(shell gofmt -l cmd internal)"
+	bash -n scripts/fix-eol-repos.sh scripts/inside-container-build.sh scripts/run-matrix-target.sh
+	go vet ./...
+	go test -race ./...
 
 clean:
-	rm -rf bin dist coverage.txt
+	rm -rf bin dist

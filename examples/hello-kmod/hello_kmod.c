@@ -9,7 +9,7 @@
 
 static int __init hello_kmod_init(void)
 {
-	pr_info("hello_kmod: loaded (built & verified by kmod-matrix-ci)\n");
+	pr_info("hello_kmod: loaded (built & verified by sys-matrix-ci)\n");
 	return 0;
 }
 
@@ -23,5 +23,5 @@ module_exit(hello_kmod_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("dong bai");
-MODULE_DESCRIPTION("Reference cross-distro & ARM64 kernel module for kmod-matrix-ci");
+MODULE_DESCRIPTION("Reference cross-distro & ARM64 kernel module for sys-matrix-ci");
 MODULE_VERSION("0.1.0");

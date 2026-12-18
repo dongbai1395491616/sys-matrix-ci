@@ -1,76 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" role="img" aria-label="kmod-verify 5-Target Matrix Job Summary Preview">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 430" width="1120" height="430" role="img" aria-label="sys-matrix-ci 6-target live verification matrix">
   <defs>
-    <filter id="shV" x="-4%" y="-4%" width="108%" height="112%">
-      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.05"/>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF9F6"/>
+      <stop offset="100%" stop-color="#F2EFE9"/>
+    </linearGradient>
+    <filter id="sh3" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#1E293B" flood-opacity="0.06"/>
     </filter>
-    <style>
-      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
-      .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    </style>
   </defs>
 
-  <rect x="0" y="0" width="1120" height="420" rx="18" fill="#F6F7F9"/>
-  <rect x="0.5" y="0.5" width="1119" height="419" rx="18" fill="none" stroke="#E4E7EE"/>
+  <rect x="0" y="0" width="1120" height="430" rx="18" fill="url(#bg3)"/>
+  <rect x="1" y="1" width="1118" height="428" rx="17" fill="none" stroke="#E5E1D8" stroke-width="1.5"/>
 
-  <g filter="url(#shV)"><rect x="28" y="24" width="1064" height="372" rx="14" fill="#FFFFFF" stroke="#E4E7EE"/></g>
-  <text x="52" y="58" class="sans" font-size="17" font-weight="700" fill="#0F172A">kmod-matrix-ci · GitHub Actions Matrix Verification Summary</text>
-  <rect x="880" y="38" width="188" height="26" rx="13" fill="#ECFDF5" stroke="#A7F3D0"/>
-  <text x="974" y="55" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#059669">5 / 5 Targets Verified ✓</text>
-  <text x="52" y="79" class="sans" font-size="12" fill="#64748B">Every compiled .ko binary is verified natively via Go stdlib debug/elf (ELF64 ET_REL, EM_X86_64/EM_AARCH64, .modinfo, GPL license, SHA-256)</text>
+  <text x="36" y="42" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="21" font-weight="700" fill="#1E293B">sys-verify · Unified 6-Target Linux .ko &amp; Microkernel ELF Matrix</text>
+  <text x="36" y="64" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="13" fill="#64748B">Auto-generated GitHub Job Summary &amp; Release Notes from real CI artifacts — pure Go debug/elf, zero external tools</text>
 
-  <!-- Table Header -->
-  <rect x="48" y="96" width="1024" height="34" rx="8" fill="#F1F4F8"/>
-  <text x="64" y="117" class="mono" font-size="11" font-weight="700" fill="#475569">TARGET PROFILE</text>
-  <text x="242" y="117" class="mono" font-size="11" font-weight="700" fill="#475569">ELF ARCH</text>
-  <text x="348" y="117" class="mono" font-size="11" font-weight="700" fill="#475569">VERMAGIC (.modinfo)</text>
-  <text x="720" y="117" class="mono" font-size="11" font-weight="700" fill="#475569">LICENSE</text>
-  <text x="820" y="117" class="mono" font-size="11" font-weight="700" fill="#475569">THIS_MOD</text>
-  <text x="920" y="117" class="mono" font-size="11" font-weight="700" fill="#475569">STATUS</text>
+  <g filter="url(#sh3)">
+    <rect x="36" y="88" width="1048" height="308" rx="14" fill="#FFFFFF" stroke="#E2DED4" stroke-width="1.2"/>
+    <rect x="36" y="88" width="1048" height="40" rx="14" fill="#F8FAFC"/>
+    <rect x="36" y="114" width="1048" height="14" fill="#F8FAFC"/>
+    <line x1="36" y1="128" x2="1084" y2="128" stroke="#E2E8F0" stroke-width="1"/>
 
-  <!-- Row 1: CentOS 7 -->
-  <text x="64" y="158" class="mono" font-size="12" font-weight="700" fill="#0F172A">centos7-x86_64</text>
-  <rect x="242" y="144" width="66" height="20" rx="10" fill="#F1F4F8"/><text x="275" y="158" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#334155">x86_64</text>
-  <text x="348" y="158" class="mono" font-size="11.5" fill="#334155">3.10.0-1160.119.1.el7.x86_64 SMP mod_unload</text>
-  <text x="720" y="158" class="mono" font-size="11.5" fill="#059669">GPL</text>
-  <text x="820" y="158" class="mono" font-size="11.5" fill="#059669">verified</text>
-  <rect x="920" y="144" width="76" height="20" rx="10" fill="#ECFDF5"/><text x="958" y="158" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#059669">✓ PASS</text>
-  <line x1="48" y1="176" x2="1072" y2="176" stroke="#E4E7EE"/>
+    <!-- Header -->
+    <text x="54" y="113" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#475569">TARGET PROFILE</text>
+    <text x="225" y="113" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#475569">KIND</text>
+    <text x="328" y="113" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#475569">ARCH</text>
+    <text x="412" y="113" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#475569">VERMAGIC / ENTRY &amp; SEGMENTS</text>
+    <text x="802" y="113" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#475569">POLICY / BOOT</text>
+    <text x="978" y="113" font-family="Inter,sans-serif" font-size="12" font-weight="700" fill="#475569">STATUS</text>
 
-  <!-- Row 2: Rocky 9 -->
-  <text x="64" y="204" class="mono" font-size="12" font-weight="700" fill="#0F172A">rocky9-x86_64</text>
-  <rect x="242" y="190" width="66" height="20" rx="10" fill="#F1F4F8"/><text x="275" y="204" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#334155">x86_64</text>
-  <text x="348" y="204" class="mono" font-size="11.5" fill="#334155">5.14.0-503.el9.x86_64 SMP preempt mod_unload</text>
-  <text x="720" y="204" class="mono" font-size="11.5" fill="#059669">GPL</text>
-  <text x="820" y="204" class="mono" font-size="11.5" fill="#059669">verified</text>
-  <rect x="920" y="190" width="76" height="20" rx="10" fill="#ECFDF5"/><text x="958" y="204" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#059669">✓ PASS</text>
-  <line x1="48" y1="222" x2="1072" y2="222" stroke="#E4E7EE"/>
+    <!-- Row 1: centos7 -->
+    <text x="54" y="160" font-family="JetBrains Mono,monospace" font-size="12.5" font-weight="700" fill="#0F172A">centos7-x86_64</text>
+    <rect x="222" y="144" width="66" height="22" rx="6" fill="#FEF3C7"/>
+    <text x="236" y="159" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="#92400E">kmod</text>
+    <text x="328" y="160" font-family="JetBrains Mono,monospace" font-size="12" fill="#334155">x86_64</text>
+    <text x="412" y="160" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#334155">3.10.0-1160.119.1.el7.x86_64 SMP modversions</text>
+    <text x="802" y="160" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#475569">GPL · 2 syms</text>
+    <rect x="972" y="144" width="84" height="22" rx="11" fill="#DCFCE7"/>
+    <text x="990" y="159" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#166534">PASS</text>
+    <line x1="54" y1="176" x2="1066" y2="176" stroke="#F1F5F9"/>
 
-  <!-- Row 3: Ubuntu 24.04 -->
-  <text x="64" y="250" class="mono" font-size="12" font-weight="700" fill="#0F172A">ubuntu2404-x86_64</text>
-  <rect x="242" y="236" width="66" height="20" rx="10" fill="#F1F4F8"/><text x="275" y="250" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#334155">x86_64</text>
-  <text x="348" y="250" class="mono" font-size="11.5" fill="#334155">6.8.0-generic SMP preempt mod_unload</text>
-  <text x="720" y="250" class="mono" font-size="11.5" fill="#059669">GPL</text>
-  <text x="820" y="250" class="mono" font-size="11.5" fill="#059669">verified</text>
-  <rect x="920" y="236" width="76" height="20" rx="10" fill="#ECFDF5"/><text x="958" y="250" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#059669">✓ PASS</text>
-  <line x1="48" y1="268" x2="1072" y2="268" stroke="#E4E7EE"/>
+    <!-- Row 2: rocky9 -->
+    <text x="54" y="204" font-family="JetBrains Mono,monospace" font-size="12.5" font-weight="700" fill="#0F172A">rocky9-x86_64</text>
+    <rect x="222" y="188" width="66" height="22" rx="6" fill="#E0F2FE"/>
+    <text x="236" y="203" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="#0369A1">kmod</text>
+    <text x="328" y="204" font-family="JetBrains Mono,monospace" font-size="12" fill="#334155">x86_64</text>
+    <text x="412" y="204" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#334155">5.14.0-741.36.1.el9_9.x86_64 SMP preempt</text>
+    <text x="802" y="204" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#475569">GPL · 3 syms</text>
+    <rect x="972" y="188" width="84" height="22" rx="11" fill="#DCFCE7"/>
+    <text x="990" y="203" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#166534">PASS</text>
+    <line x1="54" y1="220" x2="1066" y2="220" stroke="#F1F5F9"/>
 
-  <!-- Row 4: Raspberry Pi ARM64 -->
-  <text x="64" y="296" class="mono" font-size="12" font-weight="700" fill="#0F172A">rpi-arm64</text>
-  <rect x="242" y="282" width="66" height="20" rx="10" fill="#EFF6FF"/><text x="275" y="296" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#2563EB">arm64</text>
-  <text x="348" y="296" class="mono" font-size="11.5" fill="#334155">6.12.y-v8-16k SMP preempt mod_unload aarch64</text>
-  <text x="720" y="296" class="mono" font-size="11.5" fill="#059669">GPL</text>
-  <text x="820" y="296" class="mono" font-size="11.5" fill="#059669">verified</text>
-  <rect x="920" y="282" width="76" height="20" rx="10" fill="#ECFDF5"/><text x="958" y="296" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#059669">✓ PASS</text>
-  <line x1="48" y1="314" x2="1072" y2="314" stroke="#E4E7EE"/>
+    <!-- Row 3: ubuntu2404 -->
+    <text x="54" y="248" font-family="JetBrains Mono,monospace" font-size="12.5" font-weight="700" fill="#0F172A">ubuntu2404-x86_64</text>
+    <rect x="222" y="232" width="66" height="22" rx="6" fill="#E0F2FE"/>
+    <text x="236" y="247" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="#0369A1">kmod</text>
+    <text x="328" y="248" font-family="JetBrains Mono,monospace" font-size="12" fill="#334155">x86_64</text>
+    <text x="412" y="248" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#334155">6.8.0-155-generic SMP preempt modversions</text>
+    <text x="802" y="248" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#475569">GPL · 3 syms</text>
+    <rect x="972" y="232" width="84" height="22" rx="11" fill="#DCFCE7"/>
+    <text x="990" y="247" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#166534">PASS</text>
+    <line x1="54" y1="264" x2="1066" y2="264" stroke="#F1F5F9"/>
 
-  <!-- Row 5: NVIDIA Jetson Thor ARM64 -->
-  <text x="64" y="342" class="mono" font-size="12" font-weight="700" fill="#065F46">jetson-thor-arm64</text>
-  <rect x="242" y="328" width="66" height="20" rx="10" fill="#EFF6FF"/><text x="275" y="342" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#2563EB">arm64</text>
-  <text x="348" y="342" class="mono" font-size="11.5" fill="#065F46">6.8.x SBSA / L4T R38+ SMP preempt aarch64</text>
-  <text x="720" y="342" class="mono" font-size="11.5" fill="#059669">GPL</text>
-  <text x="820" y="342" class="mono" font-size="11.5" fill="#059669">verified</text>
-  <rect x="920" y="328" width="76" height="20" rx="10" fill="#ECFDF5"/><text x="958" y="342" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#059669">✓ PASS</text>
+    <!-- Row 4: rpi-arm64 -->
+    <text x="54" y="292" font-family="JetBrains Mono,monospace" font-size="12.5" font-weight="700" fill="#0F172A">rpi-arm64</text>
+    <rect x="222" y="276" width="66" height="22" rx="6" fill="#FCE7F3"/>
+    <text x="236" y="291" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="#9D174D">kmod</text>
+    <text x="328" y="292" font-family="JetBrains Mono,monospace" font-size="12" fill="#334155">arm64</text>
+    <text x="412" y="292" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#334155">6.18.68-v8-16k+ SMP preempt aarch64 (RPi 5)</text>
+    <text x="802" y="292" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#475569">GPL · 1 sym</text>
+    <rect x="972" y="276" width="84" height="22" rx="11" fill="#DCFCE7"/>
+    <text x="990" y="291" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#166534">PASS</text>
+    <line x1="54" y1="308" x2="1066" y2="308" stroke="#F1F5F9"/>
 
-  <!-- Footer Note -->
-  <text x="52" y="382" class="mono" font-size="11" fill="#64748B">Artifacts: hello-kmod-*.tar.gz + kmod-verify static binaries + SHA256SUMS.txt + agent-slop-guard 100/100 (S+)</text>
+    <!-- Row 5: jetson-thor-arm64 -->
+    <text x="54" y="336" font-family="JetBrains Mono,monospace" font-size="12.5" font-weight="700" fill="#0F172A">jetson-thor-arm64</text>
+    <rect x="222" y="320" width="66" height="22" rx="6" fill="#DCFCE7"/>
+    <text x="236" y="335" font-family="JetBrains Mono,monospace" font-size="11" font-weight="700" fill="#065F46">kmod</text>
+    <text x="328" y="336" font-family="JetBrains Mono,monospace" font-size="12" fill="#334155">arm64</text>
+    <text x="412" y="336" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#334155">6.8.12 SMP preempt aarch64 (JetPack 7 SBSA)</text>
+    <text x="802" y="336" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#475569">GPL · 1 sym</text>
+    <rect x="972" y="320" width="84" height="22" rx="11" fill="#DCFCE7"/>
+    <text x="990" y="335" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#166534">PASS</text>
+    <line x1="54" y1="352" x2="1066" y2="352" stroke="#F1F5F9"/>
+
+    <!-- Row 6: baremetal-arm64 (highlighted) -->
+    <rect x="44" y="355" width="1032" height="36" rx="8" fill="#F5F3FF"/>
+    <text x="54" y="378" font-family="JetBrains Mono,monospace" font-size="12.5" font-weight="700" fill="#4C1D95">baremetal-arm64</text>
+    <rect x="222" y="362" width="84" height="22" rx="6" fill="#DDD6FE"/>
+    <text x="230" y="377" font-family="JetBrains Mono,monospace" font-size="10.5" font-weight="700" fill="#5B21B6">kernel-elf</text>
+    <text x="328" y="378" font-family="JetBrains Mono,monospace" font-size="12" font-weight="700" fill="#4C1D95">arm64</text>
+    <text x="412" y="378" font-family="JetBrains Mono,monospace" font-size="11.5" fill="#5B21B6">entry 0x40080000 · PT_LOAD · static ET_EXEC</text>
+    <text x="802" y="378" font-family="JetBrains Mono,monospace" font-size="11.5" font-weight="700" fill="#6D28D9">QEMU virt OK</text>
+    <rect x="972" y="362" width="84" height="22" rx="11" fill="#DCFCE7"/>
+    <text x="990" y="377" font-family="Inter,sans-serif" font-size="11" font-weight="700" fill="#166534">PASS</text>
+  </g>
+
+  <text x="36" y="416" font-family="JetBrains Mono,monospace" font-size="11" fill="#94A3B8">sys-verify inspect &amp; summary · Supports Linux .ko (ET_REL) + Microkernel / Custom OS ELF (ET_EXEC) + QEMU boot verification</text>
 </svg>

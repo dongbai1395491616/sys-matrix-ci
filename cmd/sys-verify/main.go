@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/dongbai1395491616/kmod-matrix-ci/internal/cli"
+	"github.com/dongbai1395491616/sys-matrix-ci/internal/cli"
 )
 
 func main() {

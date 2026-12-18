@@ -8,49 +8,80 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dongbai1395491616/kmod-matrix-ci/internal/elfcheck"
+	"github.com/dongbai1395491616/sys-matrix-ci/internal/elfcheck"
 )
 
-func TestSummaryCollectsMatrixReportsAndSHA256(t *testing.T) {
-	dir := t.TempDir()
-	for _, item := range []struct {
-		target string
-		arch   string
-		vm     string
-	}{
-		{"centos7-x86_64", "x86_64", "3.10.0-1160.el7.x86_64 SMP"},
-		{"jetson-thor-arm64", "arm64", "6.8.12-sbsa SMP aarch64"},
-	} {
-		sub := filepath.Join(dir, item.target)
-		if err := os.MkdirAll(sub, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		rep := elfcheck.ModuleReport{
-			Target: item.target, File: "hello_kmod.ko", Arch: item.arch,
-			Vermagic: item.vm, License: "GPL", SHA256: "abcdef0123456789abcdef",
-			Passed: true, UndefinedSymbols: []string{"_printk"},
-		}
-		raw, _ := json.Marshal(rep)
-		if err := os.WriteFile(filepath.Join(sub, "verify.json"), raw, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(sub, "hello_kmod.ko"), []byte("dummy-ko"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+func TestRunVersionAndHelp(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := Run([]string{"version"}, &out, &errBuf); code != 0 {
+		t.Fatalf("expected exit 0, got %d", code)
+	}
+	if !strings.Contains(out.String(), "sys-verify") {
+		t.Fatalf("unexpected version output: %q", out.String())
 	}
 
-	mdOut := filepath.Join(dir, "SUMMARY.md")
-	shaOut := filepath.Join(dir, "SHA256SUMS.txt")
+	out.Reset()
+	if code := Run([]string{"help"}, &out, &errBuf); code != 0 || !strings.Contains(out.String(), "inspect") {
+		t.Fatalf("unexpected help result: code=%d out=%q", code, out.String())
+	}
+}
+
+func TestRunSummaryMixedArtifacts(t *testing.T) {
+	tmp := t.TempDir()
+	kmodDir := filepath.Join(tmp, "centos7-x86_64")
+	osDir := filepath.Join(tmp, "baremetal-arm64")
+	if err := os.MkdirAll(kmodDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(osDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	kmodRep := elfcheck.ArtifactReport{
+		Kind:     elfcheck.KindKmod,
+		Target:   "centos7-x86_64",
+		File:     "hello_kmod.ko",
+		Arch:     "x86_64",
+		Vermagic: "3.10.0-1160.el7.x86_64 SMP",
+		License:  "GPL",
+		SHA256:   "abcdef1234567890abcdef1234567890",
+		Passed:   true,
+	}
+	osRep := elfcheck.ArtifactReport{
+		Kind:         elfcheck.KindKernelELF,
+		Target:       "baremetal-arm64",
+		File:         "mini_microkernel.elf",
+		Arch:         "arm64",
+		EntryPoint:   "0x40080000",
+		LoadSegments: 1,
+		LoadMemBytes: 65536,
+		QEMUBoot:     "pass",
+		SHA256:       "1234567890abcdef1234567890abcdef",
+		Passed:       true,
+	}
+
+	b1, _ := json.Marshal(kmodRep)
+	b2, _ := json.Marshal(osRep)
+	_ = os.WriteFile(filepath.Join(kmodDir, "verify.json"), b1, 0o644)
+	_ = os.WriteFile(filepath.Join(osDir, "verify.json"), b2, 0o644)
+	_ = os.WriteFile(filepath.Join(kmodDir, "hello_kmod.ko"), []byte("dummy-ko"), 0o644)
+	_ = os.WriteFile(filepath.Join(osDir, "mini_microkernel.elf"), []byte("dummy-elf"), 0o644)
+
+	mdPath := filepath.Join(tmp, "MATRIX_SUMMARY.md")
+	shaPath := filepath.Join(tmp, "SHA256SUMS.txt")
 	var out, errBuf bytes.Buffer
-	code := Run([]string{"summary", "--in", dir, "--markdown-out", mdOut, "--sha256-out", shaOut}, &out, &errBuf)
+	code := Run([]string{"summary", "--in", tmp, "--markdown-out", mdPath, "--sha256-out", shaPath}, &out, &errBuf)
 	if code != 0 {
-		t.Fatalf("summary failed (code=%d): %s", code, errBuf.String())
+		t.Fatalf("expected exit 0, got %d, stderr=%s", code, errBuf.String())
 	}
-	if !strings.Contains(out.String(), "centos7-x86_64") || !strings.Contains(out.String(), "jetson-thor-arm64") {
-		t.Fatalf("missing targets in summary markdown:\n%s", out.String())
+	md := out.String()
+	for _, want := range []string{"sys-matrix-ci", "2 / 2", "centos7-x86_64", "baremetal-arm64", "0x40080000", "QEMU ✅"} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("expected %q in summary markdown:\n%s", want, md)
+		}
 	}
-	shaBytes, err := os.ReadFile(shaOut)
-	if err != nil || !strings.Contains(string(shaBytes), "hello_kmod.ko") {
-		t.Fatalf("unexpected SHA256SUMS: %v %s", err, string(shaBytes))
+	shaBytes, err := os.ReadFile(shaPath)
+	if err != nil || !strings.Contains(string(shaBytes), "mini_microkernel.elf") || !strings.Contains(string(shaBytes), "hello_kmod.ko") {
+		t.Fatalf("unexpected SHA256SUMS: %q (err=%v)", string(shaBytes), err)
 	}
 }

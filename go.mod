@@ -1,3 +1,3 @@
-module github.com/dongbai1395491616/kmod-matrix-ci
+module github.com/dongbai1395491616/sys-matrix-ci
 
 go 1.23

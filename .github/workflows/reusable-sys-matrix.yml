@@ -1,0 +1,160 @@
+name: Reusable Cross-Distro Kernel & Bare-Metal OS Matrix CI
+
+on:
+  workflow_call:
+    inputs:
+      targets-json:
+        description: 'JSON array of target profiles (e.g. ["centos7-x86_64","rocky9-x86_64","ubuntu2404-x86_64","rpi-arm64","jetson-thor-arm64","baremetal-arm64"])'
+        required: false
+        type: string
+        default: '["centos7-x86_64","rocky9-x86_64","ubuntu2404-x86_64","rpi-arm64","jetson-thor-arm64"]'
+      source-path:
+        description: "Relative path to the kernel module or bare-metal OS source directory"
+        required: false
+        type: string
+        default: "."
+      artifact-prefix:
+        description: "Prefix for release tarballs"
+        required: false
+        type: string
+        default: "sys"
+      extra-make-args:
+        description: "Extra make arguments"
+        required: false
+        type: string
+        default: ""
+      extra-files:
+        description: "Space-separated extra repo files to include in each tarball"
+        required: false
+        type: string
+        default: ""
+      kernel-src-url:
+        description: "Optional custom kernel git/tarball URL (e.g. NVIDIA Jetson Thor L4T BSP)"
+        required: false
+        type: string
+        default: ""
+      kernel-git-branch:
+        description: "Optional git branch/tag for custom ARM64 kernel source"
+        required: false
+        type: string
+        default: ""
+      kernel-defconfig:
+        description: "Optional defconfig override for ARM64 Linux kernel cross-compile"
+        required: false
+        type: string
+        default: ""
+      require-gpl:
+        description: "Require GPL-compatible license for Linux .ko modules"
+        required: false
+        type: boolean
+        default: true
+      qemu-boot-test:
+        description: "Run headless QEMU boot smoke test for bare-metal/microkernel targets"
+        required: false
+        type: boolean
+        default: false
+      qemu-expect:
+        description: "Expected UART output substring for QEMU boot test"
+        required: false
+        type: string
+        default: ""
+      run-slop-guard:
+        description: "Run agent-slop-guard quality gate before compiling"
+        required: false
+        type: boolean
+        default: true
+      publish-release-on-tag:
+        description: "Automatically publish GitHub Release with SHA256SUMS and Matrix Summary on v* tags"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  slop-guard:
+    name: Agent Slop Guard Gate
+    if: ${{ inputs.run-slop-guard }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dongbai1395491616/agent-slop-guard@v1.0.0
+        with:
+          lang: "en"
+          roast: "true"
+          fail-on: "high"
+
+  matrix-build:
+    name: Build & Verify (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(inputs.targets-json) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile & ELF-verify ${{ matrix.target }}
+        uses: dongbai1395491616/sys-matrix-ci@v0.2.0
+        with:
+          target: ${{ matrix.target }}
+          source-path: ${{ inputs.source-path }}
+          artifact-prefix: ${{ inputs.artifact-prefix }}
+          extra-make-args: ${{ inputs.extra-make-args }}
+          extra-files: ${{ inputs.extra-files }}
+          kernel-src-url: ${{ inputs.kernel-src-url }}
+          kernel-git-branch: ${{ inputs.kernel-git-branch }}
+          kernel-defconfig: ${{ inputs.kernel-defconfig }}
+          require-gpl: ${{ inputs.require-gpl }}
+          qemu-boot-test: ${{ inputs.qemu-boot-test }}
+          qemu-expect: ${{ inputs.qemu-expect }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sys-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/${{ matrix.target }}/**
+          if-no-files-found: error
+
+  summary-and-release:
+    name: Matrix Summary & Auto Release
+    needs: [matrix-build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: dongbai1395491616/sys-matrix-ci
+          ref: main
+          path: _sys_ci
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sys-*
+          path: dist
+          merge-multiple: true
+
+      - name: Build sys-verify & render Matrix Summary + SHA256SUMS
+        run: |
+          set -euo pipefail
+          (cd _sys_ci && CGO_ENABLED=0 go build -ldflags "-s -w" -o /tmp/sys-verify ./cmd/sys-verify)
+          /tmp/sys-verify summary --in dist --markdown-out dist/MATRIX_SUMMARY.md --sha256-out dist/SHA256SUMS.txt
+          cat dist/MATRIX_SUMMARY.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Publish GitHub Release on Tag
+        if: ${{ inputs.publish-release-on-tag && startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum *.tar.gz > RELEASE_SHA256SUMS.txt)
+          gh release create "${TAG}" dist/*.tar.gz dist/RELEASE_SHA256SUMS.txt \
+            --title "${TAG}" \
+            --notes-file dist/MATRIX_SUMMARY.md

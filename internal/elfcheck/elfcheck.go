@@ -1,4 +1,4 @@
-// Package elfcheck natively inspects Linux kernel modules (.ko) using Go stdlib debug/elf.
+// Package elfcheck natively inspects Linux kernel modules (.ko) and bare-metal/microkernel OS ELF images using Go stdlib debug/elf.
 package elfcheck
 
 import (
@@ -13,12 +13,25 @@ import (
 	"strings"
 )
 
-// ExpectOptions configures deterministic policy gates for a compiled kernel module.
+const (
+	// KindAuto detects kmod (ET_REL) vs kernel-elf (ET_EXEC/ET_DYN) from the ELF header.
+	KindAuto = "auto"
+	// KindKmod validates Linux loadable kernel modules (.ko).
+	KindKmod = "kmod"
+	// KindKernelELF validates freestanding bare-metal, microkernel, or custom OS ELF images.
+	KindKernelELF = "kernel-elf"
+)
+
+// ExpectOptions configures deterministic policy gates for a compiled binary artifact.
 type ExpectOptions struct {
 	TargetName           string
+	Kind                 string
 	ExpectedArch         string
 	ExpectedVermagicPref string
 	RequireGPL           bool
+	ExpectedEntryPref    string
+	RequireStatic        bool
+	QEMUStatus           string
 }
 
 // CheckViolation records one failed binary verification check.
@@ -27,8 +40,9 @@ type CheckViolation struct {
 	Message string `json:"message"`
 }
 
-// ModuleReport captures full ELF, .modinfo, symbol, and hash telemetry for one .ko file.
-type ModuleReport struct {
+// ArtifactReport captures ELF, .modinfo / segment, symbol, boot, and hash telemetry for one binary.
+type ArtifactReport struct {
+	Kind             string            `json:"kind"`
 	Target           string            `json:"target,omitempty"`
 	File             string            `json:"file"`
 	SizeBytes        int64             `json:"size_bytes"`
@@ -36,8 +50,8 @@ type ModuleReport struct {
 	ELFClass         string            `json:"elf_class"`
 	ELFType          string            `json:"elf_type"`
 	Arch             string            `json:"arch"`
-	Vermagic         string            `json:"vermagic"`
-	License          string            `json:"license"`
+	Vermagic         string            `json:"vermagic,omitempty"`
+	License          string            `json:"license,omitempty"`
 	Author           string            `json:"author,omitempty"`
 	Description      string            `json:"description,omitempty"`
 	Version          string            `json:"version,omitempty"`
@@ -45,58 +59,115 @@ type ModuleReport struct {
 	Depends          string            `json:"depends,omitempty"`
 	RHELVersion      string            `json:"rhelversion,omitempty"`
 	Aliases          []string          `json:"aliases,omitempty"`
-	Modinfo          map[string]string `json:"modinfo"`
-	HasThisModule    bool              `json:"has_this_module"`
-	HasModVersions   bool              `json:"has_modversions"`
-	UndefinedSymbols []string          `json:"undefined_symbols"`
+	Modinfo          map[string]string `json:"modinfo,omitempty"`
+	HasThisModule    bool              `json:"has_this_module,omitempty"`
+	HasModVersions   bool              `json:"has_modversions,omitempty"`
+	UndefinedSymbols []string          `json:"undefined_symbols,omitempty"`
+	EntryPoint       string            `json:"entry_point,omitempty"`
+	LoadSegments     int               `json:"load_segments,omitempty"`
+	LoadMemBytes     uint64            `json:"load_mem_bytes,omitempty"`
+	HasTextSection   bool              `json:"has_text_section,omitempty"`
+	HasInterp        bool              `json:"has_interp,omitempty"`
+	Sections         []string          `json:"sections,omitempty"`
+	QEMUBoot         string            `json:"qemu_boot,omitempty"`
 	Passed           bool              `json:"passed"`
 	Violations       []CheckViolation  `json:"violations"`
 }
 
-// Inspect parses a .ko binary via debug/elf and evaluates all deterministic policy gates.
-func Inspect(koPath string, opts ExpectOptions) (*ModuleReport, error) {
-	raw, err := os.ReadFile(koPath)
+// Inspect parses a Linux .ko or bare-metal/microkernel ELF via debug/elf and evaluates policy gates.
+func Inspect(binPath string, opts ExpectOptions) (*ArtifactReport, error) {
+	raw, err := os.ReadFile(binPath)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", koPath, err)
+		return nil, fmt.Errorf("read %s: %w", binPath, err)
 	}
 	sum := sha256.Sum256(raw)
 
 	ef, err := elf.NewFile(bytes.NewReader(raw))
 	if err != nil {
-		return nil, fmt.Errorf("parse ELF %s: %w", koPath, err)
+		return nil, fmt.Errorf("parse ELF %s: %w", binPath, err)
 	}
 	defer ef.Close()
 
-	modinfo, aliases := parseModinfoSection(ef)
-	undefSyms := collectUndefinedSymbols(ef)
-
-	rep := &ModuleReport{
-		Target:           opts.TargetName,
-		File:             filepath.Base(koPath),
-		SizeBytes:        int64(len(raw)),
-		SHA256:           hex.EncodeToString(sum[:]),
-		ELFClass:         ef.Class.String(),
-		ELFType:          ef.Type.String(),
-		Arch:             normalizeArch(ef.Machine),
-		Vermagic:         modinfo["vermagic"],
-		License:          modinfo["license"],
-		Author:           modinfo["author"],
-		Description:      modinfo["description"],
-		Version:          modinfo["version"],
-		SrcVersion:       modinfo["srcversion"],
-		Depends:          modinfo["depends"],
-		RHELVersion:      modinfo["rhelversion"],
-		Aliases:          aliases,
-		Modinfo:          modinfo,
-		HasThisModule:    ef.Section(".gnu.linkonce.this_module") != nil,
-		HasModVersions:   ef.Section("__versions") != nil,
-		UndefinedSymbols: undefSyms,
-		Violations:       make([]CheckViolation, 0),
+	kind := resolveKind(opts.Kind, ef.Type)
+	rep := &ArtifactReport{
+		Kind:       kind,
+		Target:     opts.TargetName,
+		File:       filepath.Base(binPath),
+		SizeBytes:  int64(len(raw)),
+		SHA256:     hex.EncodeToString(sum[:]),
+		ELFClass:   ef.Class.String(),
+		ELFType:    ef.Type.String(),
+		Arch:       normalizeArch(ef.Machine),
+		QEMUBoot:   strings.ToLower(strings.TrimSpace(opts.QEMUStatus)),
+		Violations: make([]CheckViolation, 0),
 	}
 
-	evaluateGates(rep, ef.Type, opts)
+	if kind == KindKernelELF {
+		populateKernelELF(rep, ef)
+		evaluateKernelELFGates(rep, ef.Type, opts)
+	} else {
+		populateKmod(rep, ef)
+		evaluateKmodGates(rep, ef.Type, opts)
+	}
+
 	rep.Passed = len(rep.Violations) == 0
 	return rep, nil
+}
+
+func resolveKind(requested string, elfType elf.Type) string {
+	switch strings.ToLower(strings.TrimSpace(requested)) {
+	case KindKmod:
+		return KindKmod
+	case KindKernelELF, "elf", "os", "baremetal", "microkernel":
+		return KindKernelELF
+	default:
+		if elfType == elf.ET_REL {
+			return KindKmod
+		}
+		return KindKernelELF
+	}
+}
+
+func populateKmod(rep *ArtifactReport, ef *elf.File) {
+	modinfo, aliases := parseModinfoSection(ef)
+	rep.Vermagic = modinfo["vermagic"]
+	rep.License = modinfo["license"]
+	rep.Author = modinfo["author"]
+	rep.Description = modinfo["description"]
+	rep.Version = modinfo["version"]
+	rep.SrcVersion = modinfo["srcversion"]
+	rep.Depends = modinfo["depends"]
+	rep.RHELVersion = modinfo["rhelversion"]
+	rep.Aliases = aliases
+	rep.Modinfo = modinfo
+	rep.HasThisModule = ef.Section(".gnu.linkonce.this_module") != nil
+	rep.HasModVersions = ef.Section("__versions") != nil
+	rep.UndefinedSymbols = collectUndefinedSymbols(ef)
+}
+
+func populateKernelELF(rep *ArtifactReport, ef *elf.File) {
+	rep.EntryPoint = fmt.Sprintf("0x%x", ef.Entry)
+	for _, p := range ef.Progs {
+		switch p.Type {
+		case elf.PT_LOAD:
+			rep.LoadSegments++
+			rep.LoadMemBytes += p.Memsz
+		case elf.PT_INTERP:
+			rep.HasInterp = true
+		}
+	}
+	secs := make([]string, 0, len(ef.Sections))
+	for _, s := range ef.Sections {
+		if s.Name == "" {
+			continue
+		}
+		if s.Name == ".text" || strings.HasPrefix(s.Name, ".text.") {
+			rep.HasTextSection = true
+		}
+		secs = append(secs, s.Name)
+	}
+	sort.Strings(secs)
+	rep.Sections = secs
 }
 
 func parseModinfoSection(ef *elf.File) (map[string]string, []string) {
@@ -160,53 +231,71 @@ func normalizeArch(m elf.Machine) string {
 	}
 }
 
-func evaluateGates(rep *ModuleReport, elfType elf.Type, opts ExpectOptions) {
+func evaluateKmodGates(rep *ArtifactReport, elfType elf.Type, opts ExpectOptions) {
 	if elfType != elf.ET_REL {
-		rep.Violations = append(rep.Violations, CheckViolation{
-			Code:    "KMOD001",
-			Message: fmt.Sprintf("Expected relocatable ELF (ET_REL), got %s.", elfType),
-		})
+		addViolation(rep, "KMOD001", fmt.Sprintf("Expected relocatable ELF (ET_REL), got %s.", elfType))
 	}
 	if !rep.HasThisModule {
-		rep.Violations = append(rep.Violations, CheckViolation{
-			Code:    "KMOD002",
-			Message: "Missing .gnu.linkonce.this_module section (not a linked kernel module).",
-		})
+		addViolation(rep, "KMOD002", "Missing .gnu.linkonce.this_module section (not a linked kernel module).")
 	}
 	if rep.Vermagic == "" {
-		rep.Violations = append(rep.Violations, CheckViolation{
-			Code:    "KMOD003",
-			Message: "Missing vermagic entry in .modinfo section.",
-		})
+		addViolation(rep, "KMOD003", "Missing vermagic entry in .modinfo section.")
 	}
 	if opts.ExpectedArch != "" && !archMatches(rep.Arch, opts.ExpectedArch) {
-		rep.Violations = append(rep.Violations, CheckViolation{
-			Code:    "KMOD004",
-			Message: fmt.Sprintf("Architecture mismatch: binary is %s, expected %s.", rep.Arch, opts.ExpectedArch),
-		})
+		addViolation(rep, "KMOD004", fmt.Sprintf("Architecture mismatch: binary is %s, expected %s.", rep.Arch, opts.ExpectedArch))
 	}
 	if opts.ExpectedVermagicPref != "" && !strings.HasPrefix(rep.Vermagic, opts.ExpectedVermagicPref) {
-		rep.Violations = append(rep.Violations, CheckViolation{
-			Code:    "KMOD005",
-			Message: fmt.Sprintf("Vermagic %q does not start with expected prefix %q.", rep.Vermagic, opts.ExpectedVermagicPref),
-		})
+		addViolation(rep, "KMOD005", fmt.Sprintf("Vermagic %q does not start with expected prefix %q.", rep.Vermagic, opts.ExpectedVermagicPref))
 	}
 	if opts.RequireGPL && !isGPLCompatible(rep.License) {
-		rep.Violations = append(rep.Violations, CheckViolation{
-			Code:    "KMOD006",
-			Message: fmt.Sprintf("License %q is not GPL-compatible (taints kernel / blocks GPL-only symbols).", rep.License),
-		})
+		addViolation(rep, "KMOD006", fmt.Sprintf("License %q is not GPL-compatible (taints kernel / blocks GPL-only symbols).", rep.License))
 	}
+}
+
+func evaluateKernelELFGates(rep *ArtifactReport, elfType elf.Type, opts ExpectOptions) {
+	if elfType != elf.ET_EXEC && elfType != elf.ET_DYN {
+		addViolation(rep, "ELF001", fmt.Sprintf("Expected executable/PIE kernel ELF (ET_EXEC or ET_DYN), got %s.", elfType))
+	}
+	if rep.LoadSegments == 0 {
+		addViolation(rep, "ELF002", "Kernel ELF has zero PT_LOAD program segments.")
+	}
+	if rep.EntryPoint == "" || rep.EntryPoint == "0x0" {
+		addViolation(rep, "ELF003", "Kernel ELF entry point is 0x0.")
+	}
+	if opts.ExpectedArch != "" && !archMatches(rep.Arch, opts.ExpectedArch) {
+		addViolation(rep, "ELF004", fmt.Sprintf("Architecture mismatch: binary is %s, expected %s.", rep.Arch, opts.ExpectedArch))
+	}
+	if opts.ExpectedEntryPref != "" {
+		pref := strings.ToLower(strings.TrimSpace(opts.ExpectedEntryPref))
+		if !strings.HasPrefix(strings.ToLower(rep.EntryPoint), pref) {
+			addViolation(rep, "ELF005", fmt.Sprintf("Entry point %s does not start with expected prefix %s.", rep.EntryPoint, pref))
+		}
+	}
+	if opts.RequireStatic && rep.HasInterp {
+		addViolation(rep, "ELF006", "Kernel ELF contains PT_INTERP dynamic loader (expected freestanding static binary).")
+	}
+	if !rep.HasTextSection {
+		addViolation(rep, "ELF007", "Kernel ELF is missing a .text code section.")
+	}
+	if rep.QEMUBoot == "fail" {
+		addViolation(rep, "ELF008", "QEMU boot smoke test failed.")
+	}
+}
+
+func addViolation(rep *ArtifactReport, code, msg string) {
+	rep.Violations = append(rep.Violations, CheckViolation{Code: code, Message: msg})
 }
 
 func archMatches(actual, expected string) bool {
 	a := strings.ToLower(strings.TrimSpace(actual))
 	e := strings.ToLower(strings.TrimSpace(expected))
-	if e == "aarch64" {
+	switch e {
+	case "aarch64":
 		e = "arm64"
-	}
-	if e == "amd64" {
+	case "amd64":
 		e = "x86_64"
+	case "riscv":
+		e = "riscv64"
 	}
 	return a == e
 }

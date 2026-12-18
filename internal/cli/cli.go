@@ -1,4 +1,4 @@
-// Package cli implements the kmod-verify command-line interface.
+// Package cli implements the sys-verify command-line interface.
 package cli
 
 import (
@@ -9,58 +9,63 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/dongbai1395491616/kmod-matrix-ci/internal/elfcheck"
-	"github.com/dongbai1395491616/kmod-matrix-ci/internal/report"
-	"github.com/dongbai1395491616/kmod-matrix-ci/internal/version"
+	"github.com/dongbai1395491616/sys-matrix-ci/internal/elfcheck"
+	"github.com/dongbai1395491616/sys-matrix-ci/internal/report"
+	"github.com/dongbai1395491616/sys-matrix-ci/internal/version"
 )
 
-// Run executes kmod-verify commands and returns an exit code.
+const usageText = `sys-verify — Pure-Go ELF verifier for Linux kernel modules (.ko) and bare-metal/microkernel OS ELFs
+
+Usage:
+  sys-verify inspect <binary.ko|kernel.elf> [flags]   Inspect ELF headers, .modinfo / PT_LOAD segments, and policy gates
+  sys-verify summary --in <dist-dir> [flags]          Aggregate multi-target verify.json files into Markdown & SHA256SUMS
+  sys-verify version                                  Print version
+  sys-verify help                                     Show this help
+`
+
+// Run executes the sys-verify CLI and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		printUsage(stdout)
+		fmt.Fprint(stdout, usageText)
 		return 0
 	}
 	switch args[0] {
-	case "-h", "--help", "help":
-		printUsage(stdout)
-		return 0
-	case "-V", "--version", "version":
-		fmt.Fprintf(stdout, "kmod-verify, version %s\n", version.Version)
-		return 0
 	case "inspect":
 		return runInspect(args[1:], stdout, stderr)
 	case "summary":
 		return runSummary(args[1:], stdout, stderr)
+	case "version", "-v", "--version":
+		fmt.Fprintf(stdout, "sys-verify %s\n", version.Version)
+		return 0
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usageText)
+		return 0
 	default:
-		fmt.Fprintf(stderr, "Unknown command %q. Run 'kmod-verify --help'.\n", args[0])
+		fmt.Fprintf(stderr, "Unknown subcommand %q. Run 'sys-verify help'.\n", args[0])
 		return 2
 	}
-}
-
-func printUsage(w io.Writer) {
-	fmt.Fprintf(w, `kmod-verify %s — Pure-Go ELF / .modinfo verifier & matrix summarizer for Linux kernel modules (.ko).
-
-Usage:
-  kmod-verify inspect <file.ko> [options]
-  kmod-verify summary --in <dist-dir> [options]
-  kmod-verify version
-`, version.Version)
 }
 
 func runInspect(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("inspect", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	target := fs.String("target", "", "Matrix target profile label (e.g. centos7-x86_64, jetson-thor-arm64).")
-	expectArch := fs.String("expect-arch", "", "Expected ELF architecture (x86_64 or arm64).")
-	expectVermagic := fs.String("expect-vermagic", "", "Required vermagic prefix.")
-	requireGPL := fs.Bool("require-gpl", false, "Fail if module license is not GPL-compatible.")
+	target := fs.String("target", "", "Matrix target profile label (e.g. centos7-x86_64, jetson-thor-arm64, baremetal-arm64).")
+	kind := fs.String("kind", "auto", "Artifact kind: auto, kmod, kernel-elf.")
+	expectArch := fs.String("expect-arch", "", "Expected ELF architecture (x86_64, arm64, riscv64).")
+	expectVermagic := fs.String("expect-vermagic", "", "Required vermagic prefix (kmod only).")
+	requireGPL := fs.Bool("require-gpl", false, "Fail if module license is not GPL-compatible (kmod only).")
+	expectEntry := fs.String("expect-entry", "", "Required entry point hex prefix (kernel-elf only, e.g. 0x4008).")
+	requireStatic := fs.Bool("require-static", true, "Fail if kernel-elf contains PT_INTERP dynamic linker.")
+	qemuStatus := fs.String("qemu-status", "", "Recorded QEMU boot test result: pass, fail, skipped.")
 	jsonOut := fs.String("json-out", "", "Write verify JSON report to file.")
-	modinfoOut := fs.String("modinfo-out", "", "Write human-readable modinfo text to file.")
+	infoOut := fs.String("info-out", "", "Write human-readable inspection text to file.")
+	modinfoOut := fs.String("modinfo-out", "", "Alias for --info-out.")
 	format := fs.String("format", "text", "Stdout format: text, json, markdown.")
 
 	valFlags := map[string]bool{
-		"target": true, "expect-arch": true, "expect-vermagic": true,
-		"json-out": true, "modinfo-out": true, "format": true,
+		"target": true, "kind": true, "expect-arch": true, "expect-vermagic": true,
+		"expect-entry": true, "qemu-status": true, "json-out": true,
+		"info-out": true, "modinfo-out": true, "format": true,
 	}
 	if err := fs.Parse(reorderFlags(args, valFlags)); err != nil {
 		if err == flag.ErrHelp {
@@ -69,22 +74,30 @@ func runInspect(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() < 1 {
-		fmt.Fprintln(stderr, "Error: path to .ko module is required.")
+		fmt.Fprintln(stderr, "Error: path to .ko or kernel ELF binary is required.")
 		return 2
 	}
 
 	rep, err := elfcheck.Inspect(fs.Arg(0), elfcheck.ExpectOptions{
 		TargetName:           *target,
+		Kind:                 *kind,
 		ExpectedArch:         *expectArch,
 		ExpectedVermagicPref: *expectVermagic,
 		RequireGPL:           *requireGPL,
+		ExpectedEntryPref:    *expectEntry,
+		RequireStatic:        *requireStatic,
+		QEMUStatus:           *qemuStatus,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "Inspect error: %v\n", err)
 		return 1
 	}
 
-	if err := writeInspectArtifacts(rep, *jsonOut, *modinfoOut); err != nil {
+	textOutPath := *infoOut
+	if textOutPath == "" {
+		textOutPath = *modinfoOut
+	}
+	if err := writeInspectArtifacts(rep, *jsonOut, textOutPath); err != nil {
 		fmt.Fprintf(stderr, "Write artifact error: %v\n", err)
 		return 1
 	}
@@ -98,7 +111,7 @@ func runInspect(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func writeInspectArtifacts(rep *elfcheck.ModuleReport, jsonOut, modinfoOut string) error {
+func writeInspectArtifacts(rep *elfcheck.ArtifactReport, jsonOut, textOut string) error {
 	if jsonOut != "" {
 		js, err := report.RenderJSON(rep)
 		if err != nil {
@@ -111,18 +124,18 @@ func writeInspectArtifacts(rep *elfcheck.ModuleReport, jsonOut, modinfoOut strin
 			return err
 		}
 	}
-	if modinfoOut != "" {
-		if err := os.MkdirAll(filepath.Dir(modinfoOut), 0o755); err != nil {
+	if textOut != "" {
+		if err := os.MkdirAll(filepath.Dir(textOut), 0o755); err != nil {
 			return err
 		}
-		if err := os.WriteFile(modinfoOut, []byte(report.RenderModinfoText(rep)), 0o644); err != nil {
+		if err := os.WriteFile(textOut, []byte(report.RenderInspectText(rep)), 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func printInspectResult(rep *elfcheck.ModuleReport, format string, stdout, stderr io.Writer) int {
+func printInspectResult(rep *elfcheck.ArtifactReport, format string, stdout, stderr io.Writer) int {
 	switch format {
 	case "json":
 		js, err := report.RenderJSON(rep)
@@ -132,9 +145,9 @@ func printInspectResult(rep *elfcheck.ModuleReport, format string, stdout, stder
 		}
 		fmt.Fprint(stdout, js)
 	case "markdown":
-		fmt.Fprint(stdout, report.RenderMatrixMarkdown([]*elfcheck.ModuleReport{rep}))
+		fmt.Fprint(stdout, report.RenderMatrixMarkdown([]*elfcheck.ArtifactReport{rep}))
 	default:
-		fmt.Fprint(stdout, report.RenderModinfoText(rep))
+		fmt.Fprint(stdout, report.RenderInspectText(rep))
 	}
 	return 0
 }

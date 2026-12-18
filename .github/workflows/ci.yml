@@ -1,4 +1,4 @@
-name: CI, Real 5-Target Kernel Matrix & Release
+name: CI, Real 6-Target System Matrix & Release
 
 on:
   push:
@@ -40,43 +40,70 @@ jobs:
           fail-on: "low"
           max-slop-score: "0"
 
-  kmod-matrix:
-    name: Real .ko Build (${{ matrix.target }})
+  sys-matrix:
+    name: Real Build (${{ matrix.target }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - centos7-x86_64
-          - rocky9-x86_64
-          - ubuntu2404-x86_64
-          - rpi-arm64
-          - jetson-thor-arm64
+        include:
+          - target: centos7-x86_64
+            source_path: examples/hello-kmod
+            prefix: hello-kmod
+            qemu_boot: "false"
+            qemu_expect: ""
+          - target: rocky9-x86_64
+            source_path: examples/hello-kmod
+            prefix: hello-kmod
+            qemu_boot: "false"
+            qemu_expect: ""
+          - target: ubuntu2404-x86_64
+            source_path: examples/hello-kmod
+            prefix: hello-kmod
+            qemu_boot: "false"
+            qemu_expect: ""
+          - target: rpi-arm64
+            source_path: examples/hello-kmod
+            prefix: hello-kmod
+            qemu_boot: "false"
+            qemu_expect: ""
+          - target: jetson-thor-arm64
+            source_path: examples/hello-kmod
+            prefix: hello-kmod
+            qemu_boot: "false"
+            qemu_expect: ""
+          - target: baremetal-arm64
+            source_path: examples/mini-microkernel
+            prefix: mini-microkernel
+            qemu_boot: "true"
+            qemu_expect: "ARM64 freestanding boot OK"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile & ELF-verify examples/hello-kmod for ${{ matrix.target }}
+      - name: Compile & ELF-verify ${{ matrix.source_path }} for ${{ matrix.target }}
         uses: ./
         with:
           target: ${{ matrix.target }}
-          module-path: examples/hello-kmod
-          artifact-prefix: hello-kmod
+          source-path: ${{ matrix.source_path }}
+          artifact-prefix: ${{ matrix.prefix }}
           extra-files: LICENSE README.md
           require-gpl: "true"
+          qemu-boot-test: ${{ matrix.qemu_boot }}
+          qemu-expect: ${{ matrix.qemu_expect }}
 
-      - name: Upload verified module artifacts
+      - name: Upload verified artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kmod-${{ matrix.target }}
+          name: sys-${{ matrix.target }}
           path: |
             dist/*.tar.gz
             dist/${{ matrix.target }}/**
           if-no-files-found: error
 
   summary-and-release:
-    name: Aggregate Matrix Summary & Release
-    needs: [go-verify-and-slop-guard, kmod-matrix]
+    name: Aggregate 6-Target Matrix & Release
+    needs: [go-verify-and-slop-guard, sys-matrix]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -91,18 +118,18 @@ jobs:
       - name: Download all verified matrix artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: kmod-*
+          pattern: sys-*
           path: dist
           merge-multiple: true
 
       - name: Generate unified Matrix Summary & SHA256SUMS
         run: |
           set -euo pipefail
-          CGO_ENABLED=0 go build -ldflags "-s -w" -o /tmp/kmod-verify ./cmd/kmod-verify
-          /tmp/kmod-verify summary --in dist --markdown-out dist/MATRIX_SUMMARY.md --sha256-out dist/SHA256SUMS.txt
+          CGO_ENABLED=0 go build -ldflags "-s -w" -o /tmp/sys-verify ./cmd/sys-verify
+          /tmp/sys-verify summary --in dist --markdown-out dist/MATRIX_SUMMARY.md --sha256-out dist/SHA256SUMS.txt
           cat dist/MATRIX_SUMMARY.md >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Cross-compile kmod-verify binaries & publish GitHub Release
+      - name: Cross-compile sys-verify binaries & publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -110,7 +137,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
-          LDFLAGS="-s -w -X github.com/dongbai1395491616/kmod-matrix-ci/internal/version.Version=${VERSION}"
+          LDFLAGS="-s -w -X github.com/dongbai1395491616/sys-matrix-ci/internal/version.Version=${VERSION}"
           mkdir -p release-assets
           cp dist/*.tar.gz release-assets/
 
@@ -122,13 +149,13 @@ jobs:
             STAGE="release-assets/stage_${GOOS}_${GOARCH}"
             mkdir -p "${STAGE}"
             CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
-              go build -ldflags "${LDFLAGS}" -o "${STAGE}/kmod-verify${EXT}" ./cmd/kmod-verify
+              go build -ldflags "${LDFLAGS}" -o "${STAGE}/sys-verify${EXT}" ./cmd/sys-verify
             cp README.md LICENSE "${STAGE}/"
-            ARCH_NAME="kmod-verify_${TAG}_${GOOS}_${GOARCH}"
+            ARCH_NAME="sys-verify_${TAG}_${GOOS}_${GOARCH}"
             if [ "${GOOS}" = "windows" ]; then
-              (cd "${STAGE}" && zip -q "../${ARCH_NAME}.zip" "kmod-verify${EXT}" README.md LICENSE)
+              (cd "${STAGE}" && zip -q "../${ARCH_NAME}.zip" "sys-verify${EXT}" README.md LICENSE)
             else
-              tar -C "${STAGE}" -czf "release-assets/${ARCH_NAME}.tar.gz" "kmod-verify${EXT}" README.md LICENSE
+              tar -C "${STAGE}" -czf "release-assets/${ARCH_NAME}.tar.gz" "sys-verify${EXT}" README.md LICENSE
             fi
             rm -rf "${STAGE}"
           done
@@ -138,5 +165,5 @@ jobs:
             release-assets/*.tar.gz \
             release-assets/*.zip \
             release-assets/SHA256SUMS.txt \
-            --title "${TAG} — Cross-Distro EOL + ARM64 (RPi & Jetson Thor) Kernel Module CI" \
+            --title "${TAG} — Cross-Distro Linux .ko + Bare-Metal ARM64 Microkernel/OS Matrix CI" \
             --notes-file dist/MATRIX_SUMMARY.md
