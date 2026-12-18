@@ -36,7 +36,7 @@ prepare_arm64_cross_tools() {
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
   apt-get install -y --no-install-recommends \
-    build-essential bc bison flex libssl-dev libelf-dev perl \
+    build-essential bc bison flex libssl-dev libelf-dev perl gawk python3 \
     git ca-certificates curl bzip2 xz-utils zstd \
     gcc-aarch64-linux-gnu kmod
 }
@@ -50,7 +50,9 @@ prepare_arm64_tree() {
     echo "[kmod-ci] Fetching custom kernel tree: ${KERNEL_SRC_URL}"
     if [[ "${KERNEL_SRC_URL}" == *.git ]] || [[ "${KERNEL_SRC_URL}" == https://github.com/* && "${KERNEL_SRC_URL}" != *.tar* && "${KERNEL_SRC_URL}" != *.tbz2 ]]; then
       local branch_args=()
-      [ -n "${KERNEL_GIT_BRANCH:-}" ] && branch_args=(--branch "${KERNEL_GIT_BRANCH}")
+      if [ -n "${KERNEL_GIT_BRANCH:-}" ]; then
+        branch_args=(--branch "${KERNEL_GIT_BRANCH}")
+      fi
       git clone --depth=1 "${branch_args[@]}" "${KERNEL_SRC_URL}" "${work_kdir}"
     else
       curl -fsSL "${KERNEL_SRC_URL}" -o /tmp/ksrc.archive
@@ -60,7 +62,9 @@ prepare_arm64_tree() {
   elif [ "${BUILD_MODE}" = "cross-arm64-git" ]; then
     echo "[kmod-ci] Cloning ARM64 kernel source (${DEFAULT_KERNEL_GIT_URL}) ..."
     local branch_args=()
-    [ -n "${KERNEL_GIT_BRANCH:-}" ] && branch_args=(--branch "${KERNEL_GIT_BRANCH}")
+    if [ -n "${KERNEL_GIT_BRANCH:-}" ]; then
+      branch_args=(--branch "${KERNEL_GIT_BRANCH}")
+    fi
     git clone --depth=1 "${branch_args[@]}" "${DEFAULT_KERNEL_GIT_URL}" "${work_kdir}"
   else
     echo "[kmod-ci] Installing distribution linux-source for ARM64 SBSA baseline ..."
@@ -111,6 +115,7 @@ cp -a "${MOD_ABS}" "${BUILD_COPY}"
 
 MAKE_ENV=(ARCH="${TARGET_ARCH}" KDIR="${KDIR}" KSRC="${KDIR}" KVER="${KVER}")
 if [ "${TARGET_ARCH}" = "arm64" ]; then
+  export KBUILD_MODPOST_WARN=1
   MAKE_ENV+=(CROSS_COMPILE=aarch64-linux-gnu- KBUILD_MODPOST_WARN=1)
 fi
 
