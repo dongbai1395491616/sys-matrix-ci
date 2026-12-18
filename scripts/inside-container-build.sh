@@ -16,8 +16,19 @@ prepare_native_dnf() {
   KDIR="/usr/src/kernels/${KVER}"
 }
 
+use_fast_ubuntu_mirror_in_gha() {
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+      if [ -f "${f}" ]; then
+        sed -i 's|http://archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' "${f}" || true
+      fi
+    done
+  fi
+}
+
 prepare_native_apt_ubuntu() {
   export DEBIAN_FRONTEND=noninteractive
+  use_fast_ubuntu_mirror_in_gha
   apt-get update -qq
   apt-get install -y --no-install-recommends gcc make perl bc libelf-dev kmod linux-headers-generic
   KDIR="$(ls -1d /usr/src/linux-headers-*-generic | sort -V | tail -n 1)"
@@ -34,6 +45,7 @@ prepare_native_apt_debian() {
 
 prepare_arm64_cross_tools() {
   export DEBIAN_FRONTEND=noninteractive
+  use_fast_ubuntu_mirror_in_gha
   apt-get update -qq
   apt-get install -y --no-install-recommends \
     build-essential bc bison flex libssl-dev libelf-dev perl gawk python3 \
@@ -55,7 +67,7 @@ prepare_arm64_tree() {
       fi
       git clone --depth=1 "${branch_args[@]}" "${KERNEL_SRC_URL}" "${work_kdir}"
     else
-      curl -fsSL "${KERNEL_SRC_URL}" -o /tmp/ksrc.archive
+      curl -fsSL --retry 3 --retry-delay 2 "${KERNEL_SRC_URL}" -o /tmp/ksrc.archive
       tar -xf /tmp/ksrc.archive -C "${work_kdir}" --strip-components=1
       rm -f /tmp/ksrc.archive
     fi
@@ -66,6 +78,11 @@ prepare_arm64_tree() {
       branch_args=(--branch "${KERNEL_GIT_BRANCH}")
     fi
     git clone --depth=1 "${branch_args[@]}" "${DEFAULT_KERNEL_GIT_URL}" "${work_kdir}"
+  elif [ "${BUILD_MODE}" = "cross-arm64-tarball" ]; then
+    echo "[kmod-ci] Downloading ARM64 kernel tarball (${DEFAULT_KERNEL_TARBALL_URL}) ..."
+    curl -fsSL --retry 3 --retry-delay 2 "${DEFAULT_KERNEL_TARBALL_URL}" -o /tmp/ksrc.archive
+    tar -xf /tmp/ksrc.archive -C "${work_kdir}" --strip-components=1
+    rm -f /tmp/ksrc.archive
   else
     echo "[kmod-ci] Installing distribution linux-source for ARM64 SBSA baseline ..."
     apt-get install -y --no-install-recommends linux-source
@@ -96,7 +113,7 @@ case "${BUILD_MODE}" in
   native-dnf) prepare_native_dnf ;;
   native-apt-ubuntu) prepare_native_apt_ubuntu ;;
   native-apt-debian) prepare_native_apt_debian ;;
-  cross-arm64-git|cross-arm64-ubuntu-source)
+  cross-arm64-git|cross-arm64-tarball|cross-arm64-ubuntu-source)
     prepare_arm64_cross_tools
     prepare_arm64_tree
     ;;
