@@ -175,7 +175,7 @@ build_baremetal_kernel() {
 
   if [ "${QEMU_BOOT_TEST:-false}" = "true" ]; then
     local elf_target="${out_dir}/$(basename "${ELF_FILES[0]}")"
-    local qemu_args=(-machine "${QEMU_MACHINE:-virt}" -display none -serial stdio -monitor none -kernel "${elf_target}")
+    local qemu_args=(-machine "${QEMU_MACHINE:-virt}" -nic none -display none -serial stdio -monitor none -kernel "${elf_target}")
     if [ -n "${QEMU_CPU:-}" ]; then
       qemu_args+=(-cpu "${QEMU_CPU}")
     fi
