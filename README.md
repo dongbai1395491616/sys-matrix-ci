@@ -16,7 +16,7 @@
 
 ---
 
-`sys-matrix-ci` 不是通用前端/Python CI 模板，而是专为 **Linux 内核模块（`.ko`）与裸机微内核 / 自制操作系统（`ET_EXEC` ELF）** 打造的开箱即用 GitHub Action、可复用矩阵工作流与零依赖纯 Go ELF 校验器（`sys-verify`）。
+`sys-matrix-ci` 是面向 **Linux 内核模块（`.ko`）与裸机微内核 / 自制操作系统（`ET_EXEC` ELF）** 的 GitHub Action、可复用矩阵工作流与零依赖纯 Go ELF 校验器（`sys-verify`）。
 
 一次 `git push` 或打 `v*` Tag，即可在云端并行完成：
 1. **老旧 EOL + 现代 x86_64 Linux 驱动矩阵**：自动规避 GitHub Runner Node 24 × `centos:7` (`glibc 2.17`) 崩溃冲突、自动修复 `vault.centos.org` / Debian archive EOL 归档源，并行实编 CentOS 7 (`3.10`) + Rocky 9 (`5.14`) + Ubuntu 24.04 (`6.8`) + Debian 11 (`5.10`)；
