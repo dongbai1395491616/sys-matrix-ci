@@ -1,0 +1,23 @@
+name: Bug Report
+description: Report a cross-compile failure, EOL mirror issue, ELF verification bug, or QEMU boot failure
+labels: ["bug"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: Target Profile
+      placeholder: "e.g. centos7-x86_64, jetson-thor-arm64, baremetal-arm64"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What failed?
+      description: Describe the build, ELF check, or QEMU smoke-test error.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant CI / sys-verify Logs
+      render: shell

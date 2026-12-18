@@ -69,14 +69,21 @@ if [ "${EFFECTIVE_KIND}" = "kernel-elf" ]; then
   done < <(find "${OUT_TARGET_DIR}" -maxdepth 1 -name '*.elf' | sort)
 
   for ef in "${ELF_LIST[@]}"; do
+    JSON_OUT="${OUT_TARGET_DIR}/verify.json"
+    INFO_OUT="${OUT_TARGET_DIR}/elfinfo.txt"
+    if [ "${#ELF_LIST[@]}" -gt 1 ]; then
+      STEM="$(basename "${ef}" .elf)"
+      JSON_OUT="${OUT_TARGET_DIR}/${STEM}.verify.json"
+      INFO_OUT="${OUT_TARGET_DIR}/${STEM}.elfinfo.txt"
+    fi
     VERIFY_ARGS=(
       inspect "${ef}"
       --kind kernel-elf
       --target "${TARGET_NAME}"
       --expect-arch "${TARGET_ARCH}"
       --qemu-status "${QEMU_STATUS}"
-      --json-out "${OUT_TARGET_DIR}/verify.json"
-      --info-out "${OUT_TARGET_DIR}/elfinfo.txt"
+      --json-out "${JSON_OUT}"
+      --info-out "${INFO_OUT}"
     )
     if [ -n "${ENTRY_EXPECT}" ]; then
       VERIFY_ARGS+=(--expect-entry "${ENTRY_EXPECT}")
@@ -94,13 +101,20 @@ else
   done < <(find "${OUT_TARGET_DIR}" -maxdepth 1 -name '*.ko' | sort)
 
   for ko in "${KO_LIST[@]}"; do
+    JSON_OUT="${OUT_TARGET_DIR}/verify.json"
+    INFO_OUT="${OUT_TARGET_DIR}/modinfo.txt"
+    if [ "${#KO_LIST[@]}" -gt 1 ]; then
+      STEM="$(basename "${ko}" .ko)"
+      JSON_OUT="${OUT_TARGET_DIR}/${STEM}.verify.json"
+      INFO_OUT="${OUT_TARGET_DIR}/${STEM}.modinfo.txt"
+    fi
     VERIFY_ARGS=(
       inspect "${ko}"
       --kind kmod
       --target "${TARGET_NAME}"
       --expect-arch "${TARGET_ARCH}"
-      --json-out "${OUT_TARGET_DIR}/verify.json"
-      --info-out "${OUT_TARGET_DIR}/modinfo.txt"
+      --json-out "${JSON_OUT}"
+      --info-out "${INFO_OUT}"
     )
     if [ -n "${VERMAGIC_EXPECT}" ]; then
       VERIFY_ARGS+=(--expect-vermagic "${VERMAGIC_EXPECT}")

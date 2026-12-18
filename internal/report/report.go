@@ -171,7 +171,7 @@ func formatBytes(n uint64) string {
 func CollectVerifyReports(dir string) ([]*elfcheck.ArtifactReport, error) {
 	var reports []*elfcheck.ArtifactReport
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil || d.IsDir() || d.Name() != "verify.json" {
+		if walkErr != nil || d.IsDir() || (d.Name() != "verify.json" && !strings.HasSuffix(d.Name(), ".verify.json")) {
 			return nil
 		}
 		raw, err := os.ReadFile(p)

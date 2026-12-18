@@ -226,3 +226,18 @@ func TestInspectViolations(t *testing.T) {
 		t.Fatalf("expected >=4 kernel-elf violations, got %+v (err=%v)", elfRep, err)
 	}
 }
+
+func TestExpectedEntryHexNormalization(t *testing.T) {
+	armELF := buildSyntheticKernelELF(t, elf.EM_AARCH64, 0x40080000, false)
+	for _, pref := range []string{"4008", "0x4008", "0X40080000"} {
+		rep, err := Inspect(armELF, ExpectOptions{
+			Kind:              KindKernelELF,
+			ExpectedArch:      "arm64",
+			ExpectedEntryPref: pref,
+			RequireStatic:     true,
+		})
+		if err != nil || !rep.Passed {
+			t.Fatalf("expected prefix %q to match 0x40080000, got rep=%+v err=%v", pref, rep, err)
+		}
+	}
+}

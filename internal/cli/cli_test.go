@@ -85,3 +85,16 @@ func TestRunSummaryMixedArtifacts(t *testing.T) {
 		t.Fatalf("unexpected SHA256SUMS: %q (err=%v)", string(shaBytes), err)
 	}
 }
+
+func TestRunInspectErrorsAndRealBinary(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	if code := Run([]string{"unknown-cmd"}, &out, &errBuf); code != 2 {
+		t.Fatalf("expected exit 2 for unknown subcommand, got %d", code)
+	}
+	if code := Run([]string{"inspect"}, &out, &errBuf); code != 2 {
+		t.Fatalf("expected exit 2 for missing path, got %d", code)
+	}
+	if code := Run([]string{"inspect", filepath.Join(t.TempDir(), "missing.elf")}, &out, &errBuf); code != 1 {
+		t.Fatalf("expected exit 1 for missing binary, got %d", code)
+	}
+}

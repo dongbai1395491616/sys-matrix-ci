@@ -62,6 +62,41 @@ GitHub Actions 已强制将 Runner 内置动作运行于 Node 24（要求 `glibc
 
 ---
 
+## 🎬 真实终端录屏与实编产物实测（v0.2.0）
+
+下方录屏由真实编译产物（`v0.2.0` Release 中 6 平台实编 `.ko` 与 `mini_microkernel.elf`）运行本地 `sys-verify` 直接录制：
+
+<p align="center">
+  <img src="docs/assets/demo-terminal.gif" alt="sys-verify 真实终端录屏" width="100%"/>
+</p>
+
+<details>
+<summary>展开查看 v0.2.0 实编产物 <code>file</code> / <code>readelf -h -l</code> 与 QEMU <code>virt</code> PL011 串口真实启动日志</summary>
+
+```text
+$ file centos7-x86_64/hello_kmod.ko jetson-thor-arm64/hello_kmod.ko rpi-arm64/hello_kmod.ko baremetal-arm64/mini_microkernel.elf
+centos7-x86_64/hello_kmod.ko:         ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), with debug_info, not stripped
+jetson-thor-arm64/hello_kmod.ko:      ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), with debug_info, not stripped
+rpi-arm64/hello_kmod.ko:              ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
+baremetal-arm64/mini_microkernel.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped
+
+$ readelf -h -l baremetal-arm64/mini_microkernel.elf
+  Type:                              EXEC (Executable file)
+  Machine:                           AArch64
+  Entry point address:               0x40080000
+  Number of program headers:         2
+  LOAD  VirtAddr 0x40080000  FileSiz 0x0156  MemSiz 0x0156  Flags R E  (.text .rodata)
+  LOAD  VirtAddr 0x40081000  FileSiz 0x0000  MemSiz 0x10000 Flags RW   (.bss .stack)
+
+$ cat baremetal-arm64/qemu-boot.log   # qemu-system-aarch64 -machine virt -cpu cortex-a72 -nic none
+[mini-microkernel] ARM64 freestanding boot OK (sys-matrix-ci)
+[mini-microkernel] PL011 UART0 online -> requesting PSCI SYSTEM_OFF
+```
+
+</details>
+
+---
+
 ## 快速接入
 
 ### 场景一：Linux 驱动仓（一次打 Tag 并行出 5 平台 `.ko` + 自动 Release）
@@ -161,6 +196,11 @@ sys-verify summary --in dist --markdown-out dist/MATRIX_SUMMARY.md --sha256-out 
 | 裸机/微内核 ELF | `ELF001` ~ `ELF008` | `ET_EXEC`/`ET_DYN` 格式、`PT_LOAD` 可加载段、非零入口地址、目标架构、入口地址前缀、禁止 `PT_INTERP` 动态加载器、`.text` 代码段、QEMU 启动断言 |
 
 ---
+
+## 变更日志与贡献
+
+- 版本演进与修复记录详见 [CHANGELOG.md](CHANGELOG.md)
+- 提 Issue / PR 前请参考 [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 

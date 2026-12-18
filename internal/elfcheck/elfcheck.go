@@ -266,7 +266,7 @@ func evaluateKernelELFGates(rep *ArtifactReport, elfType elf.Type, opts ExpectOp
 		addViolation(rep, "ELF004", fmt.Sprintf("Architecture mismatch: binary is %s, expected %s.", rep.Arch, opts.ExpectedArch))
 	}
 	if opts.ExpectedEntryPref != "" {
-		pref := strings.ToLower(strings.TrimSpace(opts.ExpectedEntryPref))
+		pref := normalizeHexPrefix(opts.ExpectedEntryPref)
 		if !strings.HasPrefix(strings.ToLower(rep.EntryPoint), pref) {
 			addViolation(rep, "ELF005", fmt.Sprintf("Entry point %s does not start with expected prefix %s.", rep.EntryPoint, pref))
 		}
@@ -303,4 +303,10 @@ func archMatches(actual, expected string) bool {
 func isGPLCompatible(license string) bool {
 	up := strings.ToUpper(strings.TrimSpace(license))
 	return strings.Contains(up, "GPL")
+}
+
+func normalizeHexPrefix(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	s = strings.TrimPrefix(s, "0x")
+	return "0x" + s
 }

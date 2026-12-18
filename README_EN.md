@@ -51,6 +51,39 @@
   <img src="docs/assets/verify-matrix.svg" alt="sys-verify 6-target verification matrix" width="100%"/>
 </p>
 
+## 🎬 Live Terminal Recording & Real Build Verification (v0.2.0)
+
+Recorded directly against the compiled `v0.2.0` Release artifacts (5 Linux `.ko` targets + 1 ARM64 freestanding microkernel ELF):
+
+<p align="center">
+  <img src="docs/assets/demo-terminal.gif" alt="sys-verify Live Terminal Recording" width="100%"/>
+</p>
+
+<details>
+<summary>Expand verbatim <code>file</code> / <code>readelf -h -l</code> and QEMU <code>virt</code> PL011 UART boot output from CI Run 50249486622</summary>
+
+```text
+$ file centos7-x86_64/hello_kmod.ko jetson-thor-arm64/hello_kmod.ko rpi-arm64/hello_kmod.ko baremetal-arm64/mini_microkernel.elf
+centos7-x86_64/hello_kmod.ko:         ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), with debug_info, not stripped
+jetson-thor-arm64/hello_kmod.ko:      ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), with debug_info, not stripped
+rpi-arm64/hello_kmod.ko:              ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
+baremetal-arm64/mini_microkernel.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped
+
+$ readelf -h -l baremetal-arm64/mini_microkernel.elf
+  Type:                              EXEC (Executable file)
+  Machine:                           AArch64
+  Entry point address:               0x40080000
+  Number of program headers:         2
+  LOAD  VirtAddr 0x40080000  FileSiz 0x0156  MemSiz 0x0156  Flags R E  (.text .rodata)
+  LOAD  VirtAddr 0x40081000  FileSiz 0x0000  MemSiz 0x10000 Flags RW   (.bss .stack)
+
+$ cat baremetal-arm64/qemu-boot.log   # qemu-system-aarch64 -machine virt -cpu cortex-a72 -nic none
+[mini-microkernel] ARM64 freestanding boot OK (sys-matrix-ci)
+[mini-microkernel] PL011 UART0 online -> requesting PSCI SYSTEM_OFF
+```
+
+</details>
+
 ## Quick Start
 
 ### 1. Reusable Workflow (Linux Drivers)
@@ -91,6 +124,11 @@ sys-verify inspect hello_kmod.ko --kind kmod --expect-arch x86_64 --expect-verma
 sys-verify inspect mini_microkernel.elf --kind kernel-elf --expect-arch arm64 --expect-entry 0x4008 --qemu-status pass
 sys-verify summary --in dist --markdown-out dist/MATRIX_SUMMARY.md --sha256-out dist/SHA256SUMS.txt
 ```
+
+## Changelog & Contributing
+
+- Release history and fixes: [CHANGELOG.md](CHANGELOG.md)
+- Contribution checklist: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 
